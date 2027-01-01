@@ -35,6 +35,7 @@ function QuizCenterContent() {
   const [selectedChapter, setSelectedChapter] = useState<string>("ch1");
   const [selectedLesson, setSelectedLesson] = useState<string>("ch1-l1");
   const [questionCount, setQuestionCount] = useState<number>(20);
+  const [customCountInput, setCustomCountInput] = useState<string>("20");
   const [activeSession, setActiveSession] = useState<{
     questions: Question[];
     mode: QuizMode;
@@ -43,6 +44,30 @@ function QuizCenterContent() {
     lessonId?: string;
     durationMinutes: number;
   } | null>(null);
+
+  const maxAvailable = React.useMemo(() => {
+    if (mode === "lesson") {
+      return ALL_QUESTIONS.filter(
+        (q) => q.lessonId === selectedLesson && q.chapterId !== "exam"
+      ).length;
+    }
+    if (mode === "chapter") {
+      return ALL_QUESTIONS.filter((q) => q.chapterId === selectedChapter).length;
+    }
+    if (mode === "incorrect") {
+      return state.incorrectQuestionIds.length;
+    }
+    if (mode === "exam") {
+      return ALL_QUESTIONS.filter((q) => q.chapterId === "exam").length;
+    }
+    return ALL_QUESTIONS.length;
+  }, [mode, selectedChapter, selectedLesson, state.incorrectQuestionIds.length]);
+
+  const handleSelectCount = (num: number) => {
+    const safe = Math.max(1, num);
+    setQuestionCount(safe);
+    setCustomCountInput(String(safe));
+  };
 
   const startQuiz = (
     overrideMode?: QuizMode,
@@ -53,15 +78,17 @@ function QuizCenterContent() {
     const m = overrideMode ?? mode;
     const ch = overrideChapter ?? selectedChapter;
     const ls = overrideLesson ?? selectedLesson;
-    const cnt =
-      overrideCount ?? (m === "exam" ? 50 : m === "incorrect" ? 30 : questionCount);
+    const parsedInput = parseInt(customCountInput, 10);
+    const desiredCount =
+      overrideCount ??
+      (Number.isFinite(parsedInput) && parsedInput > 0 ? parsedInput : questionCount);
 
     const qs = getQuestionsForMode({
       mode: m,
       chapterId: ch,
       lessonId: ls,
       incorrectIds: state.incorrectQuestionIds,
-      limit: cnt,
+      limit: desiredCount,
     });
 
     if (qs.length === 0) return;
@@ -254,26 +281,66 @@ function QuizCenterContent() {
             </div>
           )}
 
-          {mode !== "exam" && mode !== "incorrect" && (
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                Số lượng câu hỏi
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {[10, 20, 30, 50].map((num) => (
+          {(mode !== "incorrect" || state.incorrectQuestionIds.length > 0) && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="custom-question-count"
+                  className="block text-xs font-semibold text-slate-600"
+                >
+                  Số lượng câu hỏi (tối đa {maxAvailable} câu khả dụng)
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {[10, 20, 30, 50]
+                  .filter((num) => num <= maxAvailable)
+                  .map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => handleSelectCount(num)}
+                      className={`rounded-xl px-4 py-2 text-sm font-medium border cursor-pointer transition-all ${
+                        questionCount === num
+                          ? "border-violet-500 bg-violet-600 text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {num} câu
+                    </button>
+                  ))}
+                {maxAvailable > 0 && (
                   <button
-                    key={num}
                     type="button"
-                    onClick={() => setQuestionCount(num)}
+                    onClick={() => handleSelectCount(maxAvailable)}
                     className={`rounded-xl px-4 py-2 text-sm font-medium border cursor-pointer transition-all ${
-                      questionCount === num
+                      questionCount === maxAvailable
                         ? "border-violet-500 bg-violet-600 text-white"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    {num} câu
+                    Tất cả ({maxAvailable})
                   </button>
-                ))}
+                )}
+                <div className="flex items-center gap-2 ml-auto sm:ml-2">
+                  <span className="text-xs text-slate-500">Hoặc nhập tùy ý:</span>
+                  <input
+                    id="custom-question-count"
+                    type="number"
+                    min={1}
+                    max={Math.max(1, maxAvailable)}
+                    value={customCountInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCustomCountInput(val);
+                      const parsed = parseInt(val, 10);
+                      if (Number.isFinite(parsed) && parsed > 0) {
+                        setQuestionCount(Math.min(parsed, Math.max(1, maxAvailable)));
+                      }
+                    }}
+                    className="w-24 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    placeholder="Số câu"
+                  />
+                </div>
               </div>
             </div>
           )}

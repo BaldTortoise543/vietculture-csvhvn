@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BookMarked,
   BookOpen,
   ClipboardCheck,
   Compass,
@@ -19,6 +20,7 @@ import { useAppState } from "@/components/providers/app-provider";
 const NAV_ITEMS = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard },
   { href: "/courses", label: "Giáo trình & Chương", icon: BookOpen },
+  { href: "/topics", label: "21 Chủ điểm (Tr. 79)", icon: BookMarked },
   { href: "/quiz", label: "Luyện tập & Thi thử", icon: ClipboardCheck },
   { href: "/analytics", label: "Phân tích học tập", icon: BarChart3 },
   { href: "/auth", label: "Tài khoản", icon: UserCircle2 },
